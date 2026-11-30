@@ -334,3 +334,32 @@ footer {
 .english-card .flash-actions .primary { background:#dcebd4; color:#173b2c; border-color:#b8d4b0; }
 .english-filters summary { cursor:pointer; padding:8px 0; font-weight:600; }
 @media(max-width:600px){ .english-page { padding:0 12px; } .english-trainer .english-card { padding:12px 10px 20px; } .english-card .flash-actions button { padding:10px; } }
+
+/* Mobile navigation and exam answer analysis */
+.mobile-nav-dock,.mobile-menu-close,.mobile-menu-backdrop { display:none; }
+.exam-review { margin:20px 0; }
+.exam-correct-summary { border-left:4px solid var(--teal); padding:4px 15px; background:var(--bg); border-radius:6px; }
+.exam-correct-summary h3 { color:var(--teal); }
+.exam-rationale { border:1px solid var(--line); border-radius:10px; padding:15px; margin:10px 0; }
+.exam-rationale strong { display:block; line-height:1.4; }
+.exam-rationale small { display:block; margin-top:8px; color:var(--muted); font-weight:700; }
+.exam-rationale p { margin-bottom:0; font-size:.96em; }
+.exam-rationale.right { border-color:var(--teal); }
+.exam-rationale.right small { color:var(--teal); }
+.exam-rationale.incorrect { border-color:#e85b5b; }
+.exam-rationale.incorrect small { color:#e85b5b; }
+@media(max-width:760px){
+  .app main { padding-bottom:calc(96px + env(safe-area-inset-bottom,0px)); }
+  .app .sidebar { display:none; }
+  .app .sidebar.mobile-open { display:block; position:fixed; top:auto; bottom:calc(78px + env(safe-area-inset-bottom,0px)); left:12px; right:12px; width:auto; height:auto; max-height:calc(100dvh - 110px - env(safe-area-inset-bottom,0px)); overflow:auto; overscroll-behavior:contain; z-index:102; border:1px solid var(--line); border-radius:20px; padding:16px; box-shadow:0 12px 40px #0005; }
+  .sidebar.mobile-open .brand { padding-right:42px; box-sizing:border-box; }
+  .sidebar.mobile-open .nav { display:block; width:100%; padding:13px 12px; font-size:16px; border-radius:9px; }
+  .sidebar.mobile-open .nav span { display:inline-block; width:28px; }
+  .sidebar.mobile-open .nav-label { display:block; margin:14px 10px 8px; }
+  .mobile-menu-close { display:block; position:absolute; right:12px; top:12px; font-size:22px; padding:5px 12px; }
+  .mobile-menu-backdrop { display:block; position:fixed; inset:0; z-index:101; background:#0007; border:0; border-radius:0; padding:0; }
+  .mobile-nav-dock { display:flex; position:fixed; z-index:103; bottom:calc(12px + env(safe-area-inset-bottom,0px)); left:50%; transform:translateX(-50%); align-items:center; justify-content:space-evenly; gap:5px; width:min(340px,calc(100vw - 24px)); box-sizing:border-box; background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:6px 10px; box-shadow:0 8px 24px #0004; }
+  .mobile-nav-dock button { border:0; background:transparent; padding:5px; min-width:44px; min-height:44px; font-size:24px; color:var(--text); border-radius:12px; }
+  .mobile-nav-dock button[aria-expanded="true"] { background:var(--bg); color:var(--teal); }
+  .exam-rationale { padding:12px; }
+}
