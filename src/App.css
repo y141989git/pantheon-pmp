@@ -317,3 +317,20 @@ footer {
 .app[data-font="Extra large"] .english-card h2 { font-size:clamp(28px,4vw,40px); }
 .app[data-font="Large"] .english-card .translation { font-size:20px; }
 .app[data-font="Extra large"] .english-card .translation { font-size:24px; }
+
+.english-trainer { max-width:760px; margin:0 auto; }
+.english-trainer .english-card { border-radius:22px; padding:18px 16px 24px; margin:12px 0; }
+.flash-top { display:flex; justify-content:space-between; }
+.english-card .flash-top button,.english-card .flash-word button { background:transparent; border:0; color:inherit; }
+.flash-top button { font-size:28px; }
+.flash-count { color:#d1e2e9; font-size:15px; margin:8px 0 4px; }
+.flash-category { display:inline-block; background:var(--card-inner); border-radius:9px; padding:5px 10px; font-size:14px; }
+.flash-word { display:grid; grid-template-columns:32px minmax(0,1fr) 32px; align-items:center; margin:12px 0; }
+.english-card .flash-word button { padding:4px; font-size:34px; }
+.english-card .flash-word .flash-reveal { font-size:clamp(25px,5vw,40px); font-weight:750; white-space:pre-line; overflow-wrap:anywhere; line-height:1.25; min-height:90px; }
+.app[data-font="Extra large"] .flash-word .flash-reveal { font-size:clamp(32px,6vw,48px); }
+.flash-actions { display:flex; justify-content:center; gap:12px; margin-top:16px; }
+.english-card .flash-actions button { min-height:54px; border-radius:14px; font-size:18px; padding:12px 20px; flex:0 1 180px; letter-spacing:0; }
+.english-card .flash-actions .primary { background:#dcebd4; color:#173b2c; border-color:#b8d4b0; }
+.english-filters summary { cursor:pointer; padding:8px 0; font-weight:600; }
+@media(max-width:600px){ .english-page { padding:0 12px; } .english-trainer .english-card { padding:12px 10px 20px; } .english-card .flash-actions button { padding:10px; } }
