@@ -135,7 +135,25 @@ function EnglishTrainer() {
   const toggleId = (xs:string[],id:string) => xs.includes(id)?xs.filter(x=>x!==id):[...xs,id]
   return <section className="english-trainer">
     <h1>Business English</h1>
-    <div className="english-tabs">{['All','Vocabulary','Phrases','Idioms'].map(k=><button key={k} className={kind===k?'selected':''} onClick={()=>{setKind(k);reset()}}>{k} · {englishCards.filter(c=>k==='All'||classify(c.en)===k).length}</button>)}</div>
+    {!card ? <p>No matching expressions.</p> : mode==='Cards' ? <article className="panel english-card" onClick={()=>setShow(v=>!v)} style={{textAlign:'center'}}> 
+      <div className="flash-top" onClick={e=>e.stopPropagation()}>
+        <button aria-label="Озвучить" onClick={()=>speak(card.en)}>◖))</button>
+        <button aria-label="Избранное" onClick={()=>setFavorites(xs=>toggleId(xs,card.id))}>{favorites.includes(card.id)?'★':'☆'}</button>
+      </div>
+      <div className="flash-count">Карточка {index%cards.length+1} из {cards.length} · Отмечено: {known.length}</div>
+      <span className="flash-category">{card.category}</span>
+      <div className="flash-word">
+        <button aria-label="Предыдущая" onClick={e=>{e.stopPropagation();next(-1)}}>‹</button>
+        <button className="flash-reveal" aria-expanded={show} onClick={e=>{e.stopPropagation();setShow(v=>!v)}}>{reverse?card.ru:card.en}</button>
+        <button aria-label="Следующая" onClick={e=>{e.stopPropagation();next(1)}}>›</button>
+      </div>
+      {show&&<><p className="translation" style={{whiteSpace:'pre-line'}}>{reverse?card.en:card.ru}</p>{card.example&&<p>{card.example}</p>}</>}
+      <div className="flash-actions" onClick={e=>e.stopPropagation()}>
+        <button onClick={()=>{setKnown(xs=>xs.filter(x=>x!==card.id));next(1)}}>Не помню</button>
+        <button className="primary" onClick={()=>{setKnown(xs=>xs.includes(card.id)?xs:[...xs,card.id]);if(filter==='New')setShow(false);else next(1)}}>Помню</button>
+      </div>
+    </article>:cards.map(c=><article className="panel" key={c.id}><div className="eyebrow">{c.category}</div><h3>{c.en}</h3><p className="translation">{c.ru}</p>{c.example&&<p>{c.example}</p>}<div className="term-actions"><button onClick={()=>speak(c.en)}>▶</button><button onClick={()=>setKnown(xs=>toggleId(xs,c.id))}>{known.includes(c.id)?'✓ KNOWN':'LEARN'}</button><button onClick={()=>setFavorites(xs=>toggleId(xs,c.id))}>{favorites.includes(c.id)?'★':'☆'}</button></div></article>)}
+    <details className="english-filters" open={mode==='Dictionary'}><summary>Выбрать слова и категории</summary>    <div className="english-tabs">{['All','Vocabulary','Phrases','Idioms'].map(k=><button key={k} className={kind===k?'selected':''} onClick={()=>{setKind(k);reset()}}>{k} · {englishCards.filter(c=>k==='All'||classify(c.en)===k).length}</button>)}</div>
     <p className="muted">{known.length} / {englishCards.length} mastered · {favorites.length} favorites</p>
     <progress value={known.length} max={englishCards.length}/>
     <article className="panel">
@@ -147,22 +165,7 @@ function EnglishTrainer() {
         <button onClick={()=>{setReverse(!reverse);setShow(false)}}>{reverse?'RU → EN':'EN → RU'}</button>
       </div>
     </article>
-    {!card ? <p>No matching expressions.</p> : mode==='Cards' ? <article className="panel english-card" onClick={()=>setShow(v=>!v)} style={{textAlign:'center'}}> 
-      <div className="eyebrow">{card.category} · {index%cards.length+1} / {cards.length}</div>
-      <h2 style={{whiteSpace:'pre-line',overflowWrap:'anywhere',padding:'8px 0'}}>{reverse?card.ru:card.en}</h2>
-      {show&&<><p className="translation" style={{whiteSpace:'pre-line'}}>{reverse?card.en:card.ru}</p>{card.example&&<p>{card.example}</p>}</>}
-      <div className="term-actions" onClick={e=>e.stopPropagation()} style={{justifyContent:'center',flexWrap:'wrap'}}>
-        <button onClick={()=>setShow(!show)}>{show?'HIDE':'SHOW ANSWER'}</button>
-        <button onClick={()=>speak(card.en)}>▶ LISTEN</button>
-        <button onClick={()=>setFavorites(xs=>toggleId(xs,card.id))}>{favorites.includes(card.id)?'★':'☆'}</button>
-      </div>
-      <div className="term-actions" onClick={e=>e.stopPropagation()} style={{justifyContent:'center',flexWrap:'wrap',marginTop:16}}>
-        <button onClick={()=>next(-1)}>← BACK</button>
-        <button onClick={()=>{setKnown(xs=>xs.filter(x=>x!==card.id));next(1)}}>REPEAT</button>
-        <button className="primary" onClick={()=>{setKnown(xs=>xs.includes(card.id)?xs:[...xs,card.id]);if(filter==='New')setShow(false);else next(1)}}>✓ KNOWN</button>
-        <button onClick={()=>next(1)}>NEXT →</button>
-      </div>
-    </article>:cards.map(c=><article className="panel" key={c.id}><div className="eyebrow">{c.category}</div><h3>{c.en}</h3><p className="translation">{c.ru}</p>{c.example&&<p>{c.example}</p>}<div className="term-actions"><button onClick={()=>speak(c.en)}>▶</button><button onClick={()=>setKnown(xs=>toggleId(xs,c.id))}>{known.includes(c.id)?'✓ KNOWN':'LEARN'}</button><button onClick={()=>setFavorites(xs=>toggleId(xs,c.id))}>{favorites.includes(c.id)?'★':'☆'}</button></div></article>)}
+</details>
   </section>
 }
 
