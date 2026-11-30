@@ -280,3 +280,19 @@ footer {
   .term { flex-direction: column; align-items: flex-start; }
   .input-grid { grid-template-columns: 1fr; }
 }
+
+.english-page { margin: 0 auto; }
+.english-page .topbar { min-height: 52px; }
+.english-trainer h1 { font-size: clamp(24px,3vw,34px); margin: 8px 0; }
+.english-trainer .muted { margin: 4px 0; color: var(--text); }
+.english-trainer progress { height: 7px; margin: 4px 0 8px; }
+.english-trainer .panel { padding: 12px 16px; margin: 8px 0; }
+.english-trainer .search { padding: 8px 12px; margin: 0; background: var(--panel); color: var(--text); }
+.english-trainer select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 7px; max-width: 100%; }
+.english-trainer button { padding: 8px 12px; }
+.english-trainer .english-card { cursor: pointer; background: #102e40; color: #fff; border: 2px solid #168e85; }
+.english-card .eyebrow { color: #65e5d4; }
+.english-card .translation { color: #fff; background: #20485a; padding: 10px; }
+.english-card p { color: #e1f4ff; }
+.english-card button:not(.primary) { background: #20485a; color: #fff; border-color: #6295a8; }
+.english-card h2 { margin: 10px 0; }
