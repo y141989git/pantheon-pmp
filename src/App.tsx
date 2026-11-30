@@ -130,48 +130,50 @@ function EnglishTrainer() {
   const [show,setShow] = useState(false)
   const categories = ['All',...new Set(englishCards.map(c=>c.category))]
   const cards = (mode==='Cards'?deck:englishCards).filter(c=>(kind==='All'||classify(c.en)===kind)&&(category==='All'||c.category===category)&&(filter==='All'||(filter==='New'?!known.includes(c.id):filter==='Known'?known.includes(c.id):filter==='Missed'?missed.includes(c.id)&&!known.includes(c.id):favorites.includes(c.id)))&&(c.en+' '+c.ru).toLowerCase().includes(query.toLowerCase()))
-  const card = cards[index % (cards.length||1)]
+  const [heldCard,setHeldCard] = useState<(typeof englishCards)[number] | null>(null)
+  const card = heldCard ?? cards[index % (cards.length||1)]
   useEffect(() => {
     if(mode!=='Cards') return
     const handler = (event: KeyboardEvent) => {
       const target = event.target
-      if(target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, button, summary'))) return
+      if(target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, summary'))) return
       if(event.altKey || event.ctrlKey || event.metaKey || event.repeat) return
-      if(!['ArrowLeft','ArrowRight',' ','Enter'].includes(event.key) || !cards.length) return
+      if(!['ArrowLeft','ArrowRight',' ','Enter'].includes(event.key) || (!cards.length && !heldCard)) return
       event.preventDefault()
-      if(event.key==='ArrowLeft' || event.key==='ArrowRight'){
+      if(event.key==='ArrowLeft' || event.key==='ArrowRight' || show){
         const delta=event.key==='ArrowLeft'?-1:1
-        setIndex(n=>(n+delta+cards.length)%cards.length)
+        setIndex(n=>(n+(heldCard && !cards.some(c=>c.id===heldCard.id) && delta===1?0:delta)+cards.length)%(cards.length||1))
+        setHeldCard(null)
         setShow(false)
-      } else setShow(v=>!v)
+      } else setShow(true)
     }
     window.addEventListener('keydown',handler)
     return ()=>window.removeEventListener('keydown',handler)
-  },[mode,cards.length])
-  const reset = () => {setIndex(0);setShow(false)}
-  const next = (delta:number) => {setIndex(n=>(n+delta+cards.length)% (cards.length||1));setShow(false)}
+  },[mode,cards,show,heldCard])
+  const reset = () => {setHeldCard(null);setIndex(0);setShow(false)}
+  const next = (delta:number) => {setIndex(n=>(n+(heldCard&&!cards.some(c=>c.id===heldCard.id)&&delta===1?0:delta)+cards.length)%(cards.length||1));setHeldCard(null);setShow(false)}
   const speak = (value:string) => {if(!('speechSynthesis' in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(value);u.lang='en-US';u.rate=.85;window.speechSynthesis.speak(u)}
   const toggleId = (xs:string[],id:string) => xs.includes(id)?xs.filter(x=>x!==id):[...xs,id]
   return <section className="english-trainer">
     <h1>Business English</h1>
     {mode==='Dictionary' && <button onClick={()=>{setMode('Cards');setFilter('All');reset()}}>← К карточкам</button>}
     {mode==='Cards' && !card && <button onClick={()=>{setFilter('All');reset()}}>Все карточки</button>}
-    {!card ? <p>No matching expressions.</p> : mode==='Cards' ? <article className="panel english-card" onClick={()=>setShow(v=>!v)} style={{textAlign:'center'}}> 
+    {!card ? <p>No matching expressions.</p> : mode==='Cards' ? <article className="panel english-card" onClick={()=>setShow(true)} style={{textAlign:'center'}}> 
       <div className="flash-top" onClick={e=>e.stopPropagation()}>
         <button aria-label="Озвучить" onClick={()=>speak(card.en)}>◖))</button>
         <button aria-label="Избранное" onClick={()=>setFavorites(xs=>toggleId(xs,card.id))}>{favorites.includes(card.id)?'★':'☆'}</button>
       </div>
-      <div className="flash-count">Карточка {index%cards.length+1} из {cards.length} · Отмечено: {known.length}</div>
+      <div className="flash-count">Карточка {index%(cards.length||1)+1} из {cards.length} · Отмечено: {known.length}</div>
       <span className="flash-category">{card.category}</span>
       <div className="flash-word">
         <button aria-label="Предыдущая" onClick={e=>{e.stopPropagation();next(-1)}}>‹</button>
-        <button className="flash-reveal" aria-expanded={show} onClick={e=>{e.stopPropagation();setShow(v=>!v)}}>{reverse?card.ru:card.en}</button>
+        <button className="flash-reveal" aria-expanded={show} onClick={e=>{e.stopPropagation();setShow(true)}}>{reverse?card.ru:card.en}</button>
         <button aria-label="Следующая" onClick={e=>{e.stopPropagation();next(1)}}>›</button>
       </div>
-      {show&&<><p className="translation" style={{whiteSpace:'pre-line'}}>{reverse?card.en:card.ru}</p>{card.example&&<p>{card.example}</p>}</>}
+      {show&&<><p className="translation" style={{whiteSpace:'pre-line'}}>{reverse?card.en:card.ru}</p>{card.example&&<p style={{fontSize:'clamp(22px, 3vw, 26px)',lineHeight:1.5,marginTop:18}}>{card.example}</p>}</>}
       <div className="flash-actions" onClick={e=>e.stopPropagation()}>
-        <button onClick={()=>{setMissed(xs=>xs.includes(card.id)?xs:[...xs,card.id]);setKnown(xs=>xs.filter(x=>x!==card.id));setShow(true)}}>Не помню</button>
-        <button className="primary" onClick={()=>{setMissed(xs=>xs.filter(x=>x!==card.id));setKnown(xs=>xs.includes(card.id)?xs:[...xs,card.id]);if(filter==='New')setShow(false);else next(1)}}>Помню</button>
+        <button onClick={()=>{setHeldCard(card);setMissed(xs=>xs.includes(card.id)?xs:[...xs,card.id]);setKnown(xs=>xs.filter(x=>x!==card.id));setShow(true)}}>Не помню</button>
+        <button className="primary" onClick={()=>{setHeldCard(card);setMissed(xs=>xs.filter(x=>x!==card.id));setKnown(xs=>xs.includes(card.id)?xs:[...xs,card.id]);setShow(true)}}>Помню</button>
       </div>
     </article>:cards.map(c=><article className="panel" key={c.id}><div className="eyebrow">{c.category}</div><h3>{c.en}</h3><p className="translation">{c.ru}</p>{c.example&&<p>{c.example}</p>}<div className="term-actions"><button onClick={()=>speak(c.en)}>▶</button><button onClick={()=>{if(known.includes(c.id)){setKnown(xs=>xs.filter(x=>x!==c.id));setMissed(xs=>xs.includes(c.id)?xs:[...xs,c.id])}else{setKnown(xs=>[...xs,c.id]);setMissed(xs=>xs.filter(x=>x!==c.id))}}}>{known.includes(c.id)?'✓ KNOWN':'LEARN'}</button><button onClick={()=>setFavorites(xs=>toggleId(xs,c.id))}>{favorites.includes(c.id)?'★':'☆'}</button></div></article>)}
     <div className="english-tabs" style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,margin:'12px 0'}}>
