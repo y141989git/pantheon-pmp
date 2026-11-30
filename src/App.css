@@ -296,3 +296,24 @@ footer {
 .english-card p { color: #e1f4ff; }
 .english-card button:not(.primary) { background: #20485a; color: #fff; border-color: #6295a8; }
 .english-card h2 { margin: 10px 0; }
+
+.english-tabs { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+.english-tabs .selected { background:var(--teal); color:#fff; border-color:var(--teal); font-weight:700; }
+.appearance-settings { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
+.appearance-settings h3 { flex-basis:100%; margin:0; }
+.appearance-settings label { display:grid; gap:5px; }
+.appearance-settings select { background:var(--panel); color:var(--text); border:1px solid var(--line); padding:8px; border-radius:6px; }
+.app { --card-bg:#102e40; --card-inner:#20485a; --card-accent:#65e5d4; --card-line:#168e85; }
+.app[data-palette="Ocean"] { --card-bg:#123b72; --card-inner:#20518a; --card-accent:#b8e4ff; --card-line:#388be0; --teal:#287bc2; --accent:#e3a82e; }
+.app[data-palette="Emerald"] { --card-bg:#104437; --card-inner:#205d4b; --card-accent:#b0f5cf; --card-line:#32a67b; --teal:#18865f; --accent:#e5b94a; }
+.app[data-palette="Sand"] { --card-bg:#59412d; --card-inner:#74573c; --card-accent:#ffe2ad; --card-line:#c29a63; --teal:#a36c31; --accent:#c58c40; }
+.app[data-palette="Graphite"] { --card-bg:#292d3a; --card-inner:#424858; --card-accent:#e0d9ff; --card-line:#8580b0; --teal:#8072bc; --accent:#c1a9ef; }
+.english-trainer .english-card { background:var(--card-bg); border-color:var(--card-line); }
+.english-card .eyebrow { color:var(--card-accent); }
+.english-card .translation,.english-card button:not(.primary) { background:var(--card-inner); }
+.app[data-font="Large"] main { font-size:18px; }
+.app[data-font="Large"] .english-card h2 { font-size:clamp(24px,3vw,32px); }
+.app[data-font="Extra large"] main { font-size:21px; }
+.app[data-font="Extra large"] .english-card h2 { font-size:clamp(28px,4vw,40px); }
+.app[data-font="Large"] .english-card .translation { font-size:20px; }
+.app[data-font="Extra large"] .english-card .translation { font-size:24px; }
