@@ -117,6 +117,8 @@ const englishCards = [{"id":"- same here","en":"- Same here","ru":"тоже са
 function EnglishTrainer() {
   const [known,setKnown] = useStored<string[]>('pmp-english-known-v1',[])
   const [favorites,setFavorites] = useStored<string[]>('pmp-english-favorites-v1',[])
+  const [kind,setKind] = useState('All')
+  const classify = (en:string) => /in a nutshell|wires crossed|grapevine|head or tail|wrong end of the stick|cross purposes|beat about the bush|handbag|same page|same wavelength|move the needle|low-hanging fruit|touch base|circle back|bring to the table|tip of my tongue|blessing in disguise|lose your shirt|mug.s game|count your chickens|cut your losses|bleeding edge|clear the air|full of himself|without further ado|nitty.gritty|helicopter view|go with your gut|sugarcoating|spreading myself too thin|grinding halt|gold nuggets|get rusty|make it stick|nail it down|stay sharp|put .* in the picture|bridge the gap|up to speed|all over the place|on the grind|cut you off|factor .* in|take this offline|loop in|pain point|right off|see it through|build goodwill|hand in your notice/i.test(en) ? 'Idioms' : en.trim().split(/\s+/).length <= 2 ? 'Vocabulary' : 'Phrases'
   const [query,setQuery] = useState('')
   const [category,setCategory] = useState('All')
   const [filter,setFilter] = useState('All')
@@ -125,7 +127,7 @@ function EnglishTrainer() {
   const [index,setIndex] = useState(0)
   const [show,setShow] = useState(false)
   const categories = ['All',...new Set(englishCards.map(c=>c.category))]
-  const cards = englishCards.filter(c=>(category==='All'||c.category===category)&&(filter==='All'||(filter==='New'?!known.includes(c.id):favorites.includes(c.id)))&&(c.en+' '+c.ru).toLowerCase().includes(query.toLowerCase()))
+  const cards = englishCards.filter(c=>(kind==='All'||classify(c.en)===kind)&&(category==='All'||c.category===category)&&(filter==='All'||(filter==='New'?!known.includes(c.id):favorites.includes(c.id)))&&(c.en+' '+c.ru).toLowerCase().includes(query.toLowerCase()))
   const card = cards[index % (cards.length||1)]
   const reset = () => {setIndex(0);setShow(false)}
   const next = (delta:number) => {setIndex(n=>(n+delta+cards.length)% (cards.length||1));setShow(false)}
@@ -133,6 +135,7 @@ function EnglishTrainer() {
   const toggleId = (xs:string[],id:string) => xs.includes(id)?xs.filter(x=>x!==id):[...xs,id]
   return <section className="english-trainer">
     <h1>Business English</h1>
+    <div className="english-tabs">{['All','Vocabulary','Phrases','Idioms'].map(k=><button key={k} className={kind===k?'selected':''} onClick={()=>{setKind(k);reset()}}>{k} · {englishCards.filter(c=>k==='All'||classify(c.en)===k).length}</button>)}</div>
     <p className="muted">{known.length} / {englishCards.length} mastered · {favorites.length} favorites</p>
     <progress value={known.length} max={englishCards.length}/>
     <article className="panel">
@@ -165,6 +168,9 @@ function EnglishTrainer() {
 
 function App() {
   const [page, setPage] = useState('dashboard')
+  const [appearance,setAppearance] = useStored('pmp-appearance','Industrial')
+  const [fontSize,setFontSize] = useStored('pmp-font-size','Large')
+  const [settings,setSettings] = useState(false)
   const [theme, setTheme] = useStored('pmp-theme', 'auto')
   const [russian, setRussian] = useStored('pmp-ru', true)
   const [completed, setCompleted] = useStored<number[]>('pmp-lessons', [])
@@ -207,7 +213,7 @@ function App() {
     b > 0 && Number.isFinite(a / b) ? (a / b).toFixed(2) : '—'
 
   return (
-    <div className="app" data-theme={theme}>
+    <div className="app" data-theme={theme} data-palette={appearance} data-font={fontSize}>
       <aside className="sidebar">
         <div className="brand" onClick={() => navigate('dashboard')}>
           <div className="brand-mark">P</div>
@@ -234,12 +240,14 @@ function App() {
         <header className="topbar">
           <div className="breadcrumb">PANTHEON / {page.toUpperCase()}</div>
           <div className="header-controls">
+            <button aria-label="Appearance settings" onClick={()=>setSettings(v=>!v)}>⚙</button>
             <button onClick={() => setRussian(!russian)}>{russian ? 'EN + RU' : 'EN'}</button>
             <button onClick={() => setTheme(theme === 'auto' ? 'dark' : theme === 'dark' ? 'light' : 'auto')}>
               {theme.toUpperCase()}
             </button>
           </div>
         </header>
+        {settings && <article className="panel appearance-settings"><h3>Appearance · Оформление</h3><label>Цветовая схема<select value={appearance} onChange={e=>setAppearance(e.target.value)}>{['Industrial','Ocean','Emerald','Sand','Graphite'].map(x=><option key={x}>{x}</option>)}</select></label><label>Размер текста<select value={fontSize} onChange={e=>setFontSize(e.target.value)}>{['Normal','Large','Extra large'].map(x=><option key={x}>{x}</option>)}</select></label><button onClick={()=>setSettings(false)}>Готово</button></article>}
 
         {page === 'dashboard' && <>
           <section className="hero">
