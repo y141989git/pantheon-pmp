@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import './App.css'
 
 const modules = [
@@ -172,30 +172,115 @@ function EnglishTrainer() {
   </section>
 }
 
-function PMBOKLibrary() {
-  const [book,setBook] = useState('')
-  const [name,setName] = useState('')
-  const [pdf,setPdf] = useState('')
-  const [query,setQuery] = useState('')
-  const [page,setPage] = useStored<number>('pmp-book-page',0)
-  const [marks,setMarks] = useStored<string[]>('pmp-book-marks',[])
-  const [notes,setNotes] = useStored<Record<string,string>>('pmp-book-notes',{})
-  const [read,setRead] = useStored<string[]>('pmp-book-read',[])
-  const [error,setError] = useState('')
-  const [ready,setReady] = useState(false)
-  useEffect(()=>{const req=indexedDB.open('pantheon-pmbok',1);req.onupgradeneeded=()=>req.result.createObjectStore('books');req.onsuccess=()=>{const db=req.result;const get=db.transaction('books').objectStore('books').get('current');get.onsuccess=()=>{const v=get.result;if(v){setName(v.name);setBook(v.text||'');if(v.file)setPdf(URL.createObjectURL(v.file))}setReady(true);db.close()};get.onerror=()=>{setReady(true);db.close()}};req.onerror=()=>{setReady(true);setError('Local storage unavailable')}} ,[])
-  useEffect(()=>()=>{if(pdf)URL.revokeObjectURL(pdf)},[pdf])
-  async function load(file:File){
-    try {const isPdf=file.name.toLowerCase().endsWith('.pdf');const body=isPdf?'':await file.text();const req=indexedDB.open('pantheon-pmbok',1);req.onupgradeneeded=()=>req.result.createObjectStore('books');req.onsuccess=()=>{const db=req.result;const tx=db.transaction('books','readwrite');tx.objectStore('books').put({name:file.name,text:body,file:isPdf?file:null},'current');tx.oncomplete=()=>{db.close();setName(file.name);setBook(body);setPdf(isPdf?URL.createObjectURL(file):'');setPage(0);setError('')};tx.onerror=()=>{db.close();setError('Unable to save file locally')}};req.onerror=()=>setError('Unable to open local storage')}catch{setError('Unable to read file')}
+
+const pmbokContents: [string,string,number,number][] = [["Standard","Introduction",3,23],["Standard","Key terms and concepts",4,23],["Standard","Foundational elements",6,23],["Standard","Value delivery system",13,23],["Standard","Project environment",17,23],["Standard","Product management",21,23],["Standard","Project functions",24,23],["Standard","Project roles",27,23],["Standard","Project management principles",35,23],["Standard","Project management mindset",36,23],["Standard","Holistic view",38,23],["Standard","Value",40,23],["Standard","Quality",43,23],["Standard","Accountable leadership",46,23],["Standard","Sustainability",48,23],["Standard","Empowered culture",53,23],["Standard","Project life cycles",57,23],["Standard","Development approaches",59,23],["Standard","Predictive",61,23],["Standard","Adaptive",63,23],["Standard","Hybrid",65,23],["Standard","Choosing an approach",67,23],["Standard","Delivery cadence",69,23],["Standard","Focus areas",69,23],["Standard","Initiating",70,23],["Standard","Planning",70,23],["Standard","Executing",72,23],["Standard","Monitoring and controlling",72,23],["Standard","Closing",72,23],["Guide","Introduction",3,105],["Guide","Performance domains",7,105],["Guide","Governance",10,105],["Guide","Scope",35,105],["Guide","Schedule",47,105],["Guide","Finance",58,105],["Guide","Stakeholders",67,105],["Guide","Resources",79,105],["Guide","Risk",92,105],["Guide","Tailoring",103,105],["Guide","Inputs and outputs",113,105],["Guide","Tools and techniques",145,105],["Appendices","Contributors",217,105],["Appendices","Project management offices",233,105],["Appendices","Artificial intelligence",237,105],["Appendices","Procurement",245,105],["Appendices","Evolution of the guide",255,105],["Appendices","References",261,105],["Appendices","Glossary",265,105],["Appendices","Index",277,105]]
+type BookPage = {getViewport: (o:{scale:number})=>{width:number;height:number};render:(o:{canvasContext:CanvasRenderingContext2D;viewport:{width:number;height:number}})=>{promise:Promise<void>};getTextContent:()=>Promise<{items:{str?:string;hasEOL?:boolean}[]}>}
+type BookDoc = {numPages:number;getPage:(n:number)=>Promise<BookPage>;destroy:()=>Promise<void>}
+type OCRWorker = {recognize:(c:HTMLCanvasElement)=>Promise<{data:{text:string}}> ;terminate:()=>Promise<void>}
+async function bookDB<T>(key:string, value?:T):Promise<T|undefined>{
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open('pantheon-pmbok',1)
+    req.onupgradeneeded=()=>req.result.createObjectStore('books')
+    req.onerror=()=>reject(req.error)
+    req.onsuccess=()=>{const db=req.result;const tx=db.transaction('books',value===undefined?'readonly':'readwrite');const st=tx.objectStore('books');const r=value===undefined?st.get(key):st.put(value,key);tx.oncomplete=()=>{db.close();resolve(value===undefined?r.result:value)};tx.onerror=()=>{db.close();reject(tx.error)}}
+  })
+}
+function PMBOKLibrary(){
+  const [file,setFile]=useState<File|null>(null)
+  const [doc,setDoc]=useState<BookDoc|null>(null)
+  const [page,setPage]=useStored<number>('pmp-book-pdf-page-v2',1)
+  const [marks,setMarks]=useStored<string[]>('pmp-book-marks',[])
+  const [read,setRead]=useStored<string[]>('pmp-book-read',[])
+  const [notes,setNotes]=useStored<Record<string,string>>('pmp-book-notes',{})
+  const [texts,setTexts]=useState<Record<number,string>>({})
+  const [query,setQuery]=useState('')
+  const [view,setView]=useState('Original')
+  const [zoom,setZoom]=useState(1)
+  const [status,setStatus]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [ready,setReady]=useState(false)
+  const stop=useRef(false)
+  const canvas=useRef<HTMLCanvasElement>(null)
+  const [scope,setScope]=useState('Contents')
+  const id=file?file.name+':'+file.size:''
+  const key=id+':'+page
+  useEffect(()=>{let live=true;bookDB<{file?:File}>('current').then(v=>{if(live&&v?.file)setFile(v.file)}).catch(()=>{if(live)setStatus('Could not restore local book')}).finally(()=>{if(live)setReady(true)});return()=>{live=false}},[])
+  useEffect(()=>{
+    if(!file)return
+    let live=true;let loaded:BookDoc|null=null
+    const path='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/'
+    async function open(){
+      try{
+        setStatus('Opening PDF…')
+        const lib=await import(/* @vite-ignore */ (path+'pdf.mjs')) as {GlobalWorkerOptions:{workerSrc:string};getDocument:(o:{data:Uint8Array;isEvalSupported:boolean})=>{promise:Promise<BookDoc>}}
+        lib.GlobalWorkerOptions.workerSrc=path+'pdf.worker.min.mjs'
+        loaded=await lib.getDocument({data:new Uint8Array(await file!.arrayBuffer()),isEvalSupported:false}).promise
+        const saved=await bookDB<Record<number,string>>('ocr:'+id)
+        if(!live){await loaded.destroy();return}
+        setDoc(loaded);setTexts(saved||{});setPage(n=>Math.max(1,Math.min(n,loaded!.numPages)));setStatus('')
+      }catch(e){if(live)setStatus('PDF could not open: '+String(e))}
+    }
+    void open()
+    return()=>{live=false;stop.current=true;if(loaded)void loaded.destroy()}
+  },[file,id,setPage])
+  useEffect(()=>{
+    if(!doc||!canvas.current||view==='Text')return
+    let live=true
+    const target=canvas.current
+    async function draw(){
+      try{const p=await doc!.getPage(page);if(!live)return;const v=p.getViewport({scale:1.5*zoom});const c=document.createElement('canvas');c.width=v.width;c.height=v.height;const ctx=c.getContext('2d');if(!ctx)return;await p.render({canvasContext:ctx,viewport:v}).promise;if(!live)return;target.width=c.width;target.height=c.height;target.getContext('2d')?.drawImage(c,0,0)}catch(e){if(live)setStatus(String(e))}
+    }
+    void draw();return()=>{live=false}
+  },[doc,page,view,zoom])
+  useEffect(()=>()=>{stop.current=true},[])
+  async function load(f:File){
+    if(busy)return
+    try{await bookDB('current',{file:f,name:f.name});setDoc(null);setTexts({});setPage(1);setFile(f);setStatus('')}catch(e){setStatus('Could not save PDF: '+String(e))}
   }
-  const sections=book?book.split(/\f|(?=^#{1,3}\s)/m).filter(x=>x.trim()).flatMap(x=>x.length>12000?x.match(/[\s\S]{1,12000}/g)||[]:[x]):[]
-  const idx=Math.min(page,Math.max(0,sections.length-1))
-  const key=name+':'+idx
-  const matches=sections.map((s,i)=>({s,i})).filter(x=>!query||x.s.toLowerCase().includes(query.toLowerCase()))
-  return <section><h1>PMBOK Library</h1><p className="muted">Personal study library · Private local import</p>
-  <article className="panel"><h2>Импорт книги</h2><p>Выберите собственный PDF для чтения или TXT / Markdown для интерактивного режима. Файл сохраняется только в браузере.</p><input type="file" accept=".pdf,.txt,.md" disabled={!ready} onChange={e=>{const f=e.target.files?.[0];if(f)void load(f)}}/>{error&&<p>{error}</p>}{name&&<p>{name}</p>}</article>
-  {pdf&&<article className="panel"><h2>PDF Reader</h2><object data={pdf} type="application/pdf" style={{width:'100%',height:'75vh'}}><a href={pdf} target="_blank" rel="noreferrer">Открыть PDF</a></object><p>Для поиска по тексту, заметок по разделам и прогресса импортируйте текстовую версию.</p></article>}
-  {sections.length>0&&<><article className="panel"><h3>Прогресс · {read.filter(x=>x.startsWith(name+':')).length} / {sections.length}</h3><progress value={read.filter(x=>x.startsWith(name+':')).length} max={sections.length}/><input className="search" placeholder="Поиск по книге" value={query} onChange={e=>setQuery(e.target.value)}/><details open={!!query}><summary>Содержание · {matches.length}</summary>{matches.map(({s,i})=><button className="option" key={i} onClick={()=>{setPage(i);setQuery('')}}>{marks.includes(name+':'+i)?'★ ':''}{i+1}. {s.trim().split('\n')[0].slice(0,100)}</button>)}</details></article><article className="panel"><div className="term-actions"><button disabled={idx===0} onClick={()=>setPage(idx-1)}>‹</button><span>{idx+1} / {sections.length}</span><button disabled={idx>=sections.length-1} onClick={()=>setPage(idx+1)}>›</button><button onClick={()=>setMarks(xs=>xs.includes(key)?xs.filter(x=>x!==key):[...xs,key])}>{marks.includes(key)?'★':'☆'}</button></div><div style={{whiteSpace:'pre-wrap',lineHeight:1.8,overflowWrap:'anywhere'}}>{sections[idx]}</div><button className="primary" onClick={()=>setRead(xs=>xs.includes(key)?xs.filter(x=>x!==key):[...xs,key])}>{read.includes(key)?'✓ Изучено':'Отметить изученным'}</button><h3>Личные заметки</h3><textarea rows={5} value={notes[key]||''} onChange={e=>setNotes(xs=>({...xs,[key]:e.target.value}))}/></article></>}
+  async function recognize(all:boolean){
+    if(!doc||busy)return
+    setBusy(true);stop.current=false;let worker:OCRWorker|null=null
+    const out={...texts}
+    try{
+      const list=all?Array.from({length:doc.numPages},(_,i)=>i+1).filter(n=>!(n in out)):[page]
+      for(const n of list){
+        if(stop.current)break
+        setStatus('Recognizing page '+n+' / '+doc.numPages)
+        const p=await doc.getPage(n)
+        const native=await p.getTextContent()
+        let text=native.items.map(x=>(x.str||'')+(x.hasEOL?'\n':' ')).join('').trim()
+        if(!text){
+          if(!worker){
+            const host=window as unknown as {Tesseract?:{createWorker:(lang:string)=>Promise<OCRWorker>}}
+            if(!host.Tesseract)await new Promise<void>((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';script.onload=()=>resolve();script.onerror=()=>reject(new Error('OCR library unavailable'));document.head.appendChild(script)})
+            if(!host.Tesseract)throw Error('OCR initialization failed')
+            worker=await host.Tesseract.createWorker('eng')
+          }
+          const c=document.createElement('canvas');const v=p.getViewport({scale:2.5});c.width=v.width;c.height=v.height;const ctx=c.getContext('2d');if(!ctx)throw Error('Canvas unavailable');await p.render({canvasContext:ctx,viewport:v}).promise;text=(await worker.recognize(c)).data.text
+        }
+        out[n]=text
+        await bookDB('ocr:'+id,{...out})
+        setTexts({...out})
+      }
+      setStatus(stop.current?'Paused · progress saved':'Text recognition complete')
+    }catch(e){setStatus('Recognition stopped: '+String(e))}finally{if(worker)await worker.terminate().catch(()=>{});setBusy(false)}
+  }
+  const total=doc?.numPages||0
+  const go=(n:number)=>{if(total)setPage(Math.max(1,Math.min(n,total)))}
+  const toggle=(xs:string[],k:string)=>xs.includes(k)?xs.filter(x=>x!==k):[...xs,k]
+  const done=read.filter(x=>x.startsWith(id+':')).length
+  const hits=Object.entries(texts).filter(([,t])=>query.trim()&&t.toLowerCase().includes(query.toLowerCase()))
+  return <section><h1>PMBOK Library</h1><p className="muted">Eighth Edition · Personal study workspace</p>
+    <article className="panel"><h2>{file?'Your book':'Import your personal PDF'}</h2><p>{file?file.name:'Select your PMBOK 8 PDF. Your copy and recognized text remain in this browser.'}</p><input type="file" accept=".pdf,application/pdf" disabled={!ready||busy} onChange={e=>{const f=e.target.files?.[0];if(f)void load(f)}}/>{status&&<p role="status">{status}</p>}{total>0&&<><p>Reading progress · {done} / {total} pages</p><progress value={done} max={total}/><p>Searchable text · {Object.keys(texts).length} / {total} pages</p><progress value={Object.keys(texts).length} max={total}/><div className="term-actions" style={{flexWrap:'wrap',marginTop:12}}><button disabled={busy} onClick={()=>void recognize(true)}>Recognize all remaining pages</button><button disabled={busy} onClick={()=>void recognize(false)}>Recognize current page</button>{busy&&<button onClick={()=>{stop.current=true}}>Pause after page</button>}</div><p className="muted">OCR runs on this device and may take substantial time. The first run downloads PDF and OCR libraries. Scanned text can contain recognition errors.</p></>}</article>
+    {total>0&&<><article className="panel"><div className="english-tabs">{['Contents','Bookmarks','Search'].map(s=><button key={s} className={scope===s?'selected':''} onClick={()=>setScope(s)}>{s}</button>)}</div>
+    {scope==='Contents'&&['Standard','Guide','Appendices'].map(g=><details key={g} open={g==='Standard'}><summary>{g==='Standard'?'The Standard for Project Management':g==='Guide'?'PMBOK Guide':'Appendices and reference'}</summary>{pmbokContents.filter(x=>x[0]===g).map(([,t,p,offset])=><button key={t} className="option" disabled={p+offset>total} onClick={()=>go(p+offset)}>{t} · {p}</button>)}</details>)}
+    {scope==='Bookmarks'&&<>{marks.filter(x=>x.startsWith(id+':')).map(k=><button key={k} className="option" onClick={()=>go(Number(k.split(':').pop()))}>★ PDF page {k.split(':').pop()}</button>)}</>}
+    {scope==='Search'&&<><input className="search" value={query} placeholder="Search recognized pages and chapter titles" onChange={e=>setQuery(e.target.value)}/>{query.trim()&&<>{pmbokContents.filter(x=>x[1].toLowerCase().includes(query.toLowerCase())).map(([,t,p,o])=><button key={t} className="option" onClick={()=>go(p+o)}>{t}</button>)}<p>{hits.length} matching recognized pages</p>{hits.map(([n,t])=><button className="option" key={n} onClick={()=>go(Number(n))}>Page {n} · {t.slice(Math.max(0,t.toLowerCase().indexOf(query.toLowerCase())-30),Math.max(0,t.toLowerCase().indexOf(query.toLowerCase())-30)+110)}</button>)}</>}</>}
+    </article><article className="panel"><div className="term-actions" style={{flexWrap:'wrap',gap:8}}><button disabled={page<=1} onClick={()=>go(page-1)}>‹ Previous</button><label>PDF page <input type="number" min="1" max={total} value={page} style={{width:90}} onChange={e=>go(Number(e.target.value)||1)}/></label><span>/ {total}</span><button disabled={page>=total} onClick={()=>go(page+1)}>Next ›</button><button onClick={()=>setMarks(xs=>toggle(xs,key))}>{marks.includes(key)?'★':'☆'} Bookmark</button><button onClick={()=>setRead(xs=>toggle(xs,key))}>{read.includes(key)?'✓ Read':'Mark read'}</button></div><div className="english-tabs" style={{margin:'12px 0'}}>{['Original','Text','Both'].map(v=><button key={v} className={view===v?'selected':''} onClick={()=>setView(v)}>{v}</button>)}<button onClick={()=>setZoom(z=>Math.max(.75,z-.25))}>−</button><button onClick={()=>setZoom(z=>Math.min(2.5,z+.25))}>+</button></div>
+    {view!=='Text'&&<div style={{overflow:'auto',background:'#fff',textAlign:'center'}}><canvas ref={canvas} style={{width:Math.round(100*zoom)+'%',height:'auto',display:'block'}}/></div>}
+    {view!=='Original'&&<div style={{whiteSpace:'pre-wrap',lineHeight:1.8,fontSize:19,overflowWrap:'anywhere',marginTop:16}}>{page in texts?texts[page]||'No text recognized on this page.':'This page has not been recognized yet.'}</div>}
+    <h3>Personal notes · Page {page}</h3><textarea rows={4} value={notes[key]||''} onChange={e=>setNotes(xs=>({...xs,[key]:e.target.value}))} placeholder="Your notes are saved locally"/>
+    </article></>}
   </section>
 }
 
