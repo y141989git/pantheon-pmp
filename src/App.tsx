@@ -131,6 +131,23 @@ function EnglishTrainer() {
   const categories = ['All',...new Set(englishCards.map(c=>c.category))]
   const cards = (mode==='Cards'?deck:englishCards).filter(c=>(kind==='All'||classify(c.en)===kind)&&(category==='All'||c.category===category)&&(filter==='All'||(filter==='New'?!known.includes(c.id):filter==='Known'?known.includes(c.id):filter==='Missed'?missed.includes(c.id)&&!known.includes(c.id):favorites.includes(c.id)))&&(c.en+' '+c.ru).toLowerCase().includes(query.toLowerCase()))
   const card = cards[index % (cards.length||1)]
+  useEffect(() => {
+    if(mode!=='Cards') return
+    const handler = (event: KeyboardEvent) => {
+      const target = event.target
+      if(target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, button, summary'))) return
+      if(event.altKey || event.ctrlKey || event.metaKey || event.repeat) return
+      if(!['ArrowLeft','ArrowRight',' ','Enter'].includes(event.key) || !cards.length) return
+      event.preventDefault()
+      if(event.key==='ArrowLeft' || event.key==='ArrowRight'){
+        const delta=event.key==='ArrowLeft'?-1:1
+        setIndex(n=>(n+delta+cards.length)%cards.length)
+        setShow(false)
+      } else setShow(v=>!v)
+    }
+    window.addEventListener('keydown',handler)
+    return ()=>window.removeEventListener('keydown',handler)
+  },[mode,cards.length])
   const reset = () => {setIndex(0);setShow(false)}
   const next = (delta:number) => {setIndex(n=>(n+delta+cards.length)% (cards.length||1));setShow(false)}
   const speak = (value:string) => {if(!('speechSynthesis' in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(value);u.lang='en-US';u.rate=.85;window.speechSynthesis.speak(u)}
@@ -153,7 +170,7 @@ function EnglishTrainer() {
       </div>
       {show&&<><p className="translation" style={{whiteSpace:'pre-line'}}>{reverse?card.en:card.ru}</p>{card.example&&<p>{card.example}</p>}</>}
       <div className="flash-actions" onClick={e=>e.stopPropagation()}>
-        <button onClick={()=>{setMissed(xs=>xs.includes(card.id)?xs:[...xs,card.id]);setKnown(xs=>xs.filter(x=>x!==card.id));next(1)}}>Не помню</button>
+        <button onClick={()=>{setMissed(xs=>xs.includes(card.id)?xs:[...xs,card.id]);setKnown(xs=>xs.filter(x=>x!==card.id));setShow(true)}}>Не помню</button>
         <button className="primary" onClick={()=>{setMissed(xs=>xs.filter(x=>x!==card.id));setKnown(xs=>xs.includes(card.id)?xs:[...xs,card.id]);if(filter==='New')setShow(false);else next(1)}}>Помню</button>
       </div>
     </article>:cards.map(c=><article className="panel" key={c.id}><div className="eyebrow">{c.category}</div><h3>{c.en}</h3><p className="translation">{c.ru}</p>{c.example&&<p>{c.example}</p>}<div className="term-actions"><button onClick={()=>speak(c.en)}>▶</button><button onClick={()=>{if(known.includes(c.id)){setKnown(xs=>xs.filter(x=>x!==c.id));setMissed(xs=>xs.includes(c.id)?xs:[...xs,c.id])}else{setKnown(xs=>[...xs,c.id]);setMissed(xs=>xs.filter(x=>x!==c.id))}}}>{known.includes(c.id)?'✓ KNOWN':'LEARN'}</button><button onClick={()=>setFavorites(xs=>toggleId(xs,c.id))}>{favorites.includes(c.id)?'★':'☆'}</button></div></article>)}
