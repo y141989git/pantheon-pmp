@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import './App.css'
 
 const modules = [
+  { id: 'pmbok', icon: '▤', title: 'PMBOK Library', desc: 'Personal interactive reference' },
   { id: 'academy', icon: '◈', title: 'PMP Academy', desc: 'Principles, domains and methodologies' },
   { id: 'exam', icon: '◎', title: 'Exam Simulator', desc: 'Situational questions and practice' },
   { id: 'english', icon: 'Aa', title: 'Business English', desc: 'Professional communication' },
@@ -168,6 +169,33 @@ function EnglishTrainer() {
       </div>
     </article>
 </details>
+  </section>
+}
+
+function PMBOKLibrary() {
+  const [book,setBook] = useState('')
+  const [name,setName] = useState('')
+  const [pdf,setPdf] = useState('')
+  const [query,setQuery] = useState('')
+  const [page,setPage] = useStored<number>('pmp-book-page',0)
+  const [marks,setMarks] = useStored<string[]>('pmp-book-marks',[])
+  const [notes,setNotes] = useStored<Record<string,string>>('pmp-book-notes',{})
+  const [read,setRead] = useStored<string[]>('pmp-book-read',[])
+  const [error,setError] = useState('')
+  const [ready,setReady] = useState(false)
+  useEffect(()=>{const req=indexedDB.open('pantheon-pmbok',1);req.onupgradeneeded=()=>req.result.createObjectStore('books');req.onsuccess=()=>{const db=req.result;const get=db.transaction('books').objectStore('books').get('current');get.onsuccess=()=>{const v=get.result;if(v){setName(v.name);setBook(v.text||'');if(v.file)setPdf(URL.createObjectURL(v.file))}setReady(true);db.close()};get.onerror=()=>{setReady(true);db.close()}};req.onerror=()=>{setReady(true);setError('Local storage unavailable')}} ,[])
+  useEffect(()=>()=>{if(pdf)URL.revokeObjectURL(pdf)},[pdf])
+  async function load(file:File){
+    try {const isPdf=file.name.toLowerCase().endsWith('.pdf');const body=isPdf?'':await file.text();const req=indexedDB.open('pantheon-pmbok',1);req.onupgradeneeded=()=>req.result.createObjectStore('books');req.onsuccess=()=>{const db=req.result;const tx=db.transaction('books','readwrite');tx.objectStore('books').put({name:file.name,text:body,file:isPdf?file:null},'current');tx.oncomplete=()=>{db.close();setName(file.name);setBook(body);setPdf(isPdf?URL.createObjectURL(file):'');setPage(0);setError('')};tx.onerror=()=>{db.close();setError('Unable to save file locally')}};req.onerror=()=>setError('Unable to open local storage')}catch{setError('Unable to read file')}
+  }
+  const sections=book?book.split(/\f|(?=^#{1,3}\s)/m).filter(x=>x.trim()).flatMap(x=>x.length>12000?x.match(/[\s\S]{1,12000}/g)||[]:[x]):[]
+  const idx=Math.min(page,Math.max(0,sections.length-1))
+  const key=name+':'+idx
+  const matches=sections.map((s,i)=>({s,i})).filter(x=>!query||x.s.toLowerCase().includes(query.toLowerCase()))
+  return <section><h1>PMBOK Library</h1><p className="muted">Personal study library · Private local import</p>
+  <article className="panel"><h2>Импорт книги</h2><p>Выберите собственный PDF для чтения или TXT / Markdown для интерактивного режима. Файл сохраняется только в браузере.</p><input type="file" accept=".pdf,.txt,.md" disabled={!ready} onChange={e=>{const f=e.target.files?.[0];if(f)void load(f)}}/>{error&&<p>{error}</p>}{name&&<p>{name}</p>}</article>
+  {pdf&&<article className="panel"><h2>PDF Reader</h2><object data={pdf} type="application/pdf" style={{width:'100%',height:'75vh'}}><a href={pdf} target="_blank" rel="noreferrer">Открыть PDF</a></object><p>Для поиска по тексту, заметок по разделам и прогресса импортируйте текстовую версию.</p></article>}
+  {sections.length>0&&<><article className="panel"><h3>Прогресс · {read.filter(x=>x.startsWith(name+':')).length} / {sections.length}</h3><progress value={read.filter(x=>x.startsWith(name+':')).length} max={sections.length}/><input className="search" placeholder="Поиск по книге" value={query} onChange={e=>setQuery(e.target.value)}/><details open={!!query}><summary>Содержание · {matches.length}</summary>{matches.map(({s,i})=><button className="option" key={i} onClick={()=>{setPage(i);setQuery('')}}>{marks.includes(name+':'+i)?'★ ':''}{i+1}. {s.trim().split('\n')[0].slice(0,100)}</button>)}</details></article><article className="panel"><div className="term-actions"><button disabled={idx===0} onClick={()=>setPage(idx-1)}>‹</button><span>{idx+1} / {sections.length}</span><button disabled={idx>=sections.length-1} onClick={()=>setPage(idx+1)}>›</button><button onClick={()=>setMarks(xs=>xs.includes(key)?xs.filter(x=>x!==key):[...xs,key])}>{marks.includes(key)?'★':'☆'}</button></div><div style={{whiteSpace:'pre-wrap',lineHeight:1.8,overflowWrap:'anywhere'}}>{sections[idx]}</div><button className="primary" onClick={()=>setRead(xs=>xs.includes(key)?xs.filter(x=>x!==key):[...xs,key])}>{read.includes(key)?'✓ Изучено':'Отметить изученным'}</button><h3>Личные заметки</h3><textarea rows={5} value={notes[key]||''} onChange={e=>setNotes(xs=>({...xs,[key]:e.target.value}))}/></article></>}
   </section>
 }
 
@@ -343,6 +371,7 @@ function App() {
         </>}
 
         {page === 'english' && <EnglishTrainer />}
+        {page === 'pmbok' && <PMBOKLibrary />}
 
         {page === 'vocabulary' && <>
           <h1>PM Vocabulary</h1>
